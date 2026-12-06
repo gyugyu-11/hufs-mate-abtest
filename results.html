@@ -37,22 +37,24 @@ button.p{background:var(--navy);color:#fff;border-color:var(--navy)}
 <div class="tools"><button class="p" id="copy">기록표에 붙여 넣을 줄 복사</button><button id="reload">새로고침</button></div>
 <div class="scroll"><table id="rows"></table></div>
 <p class="note">「기록표에 붙여 넣을 줄 복사」를 누른 뒤 기록표 「A/B 테스트」 탭의 첫 빈 기록 행 A열에 붙여 넣으면 됩니다. 이 화면은 30초마다 자동으로 새로고침돼요.<br>
-참가자 수가 적을 때의 차이는 우연일 수 있어요. 결론을 낼 때는 참가자 수를 함께 적어 주세요.</p></div>
+P01(규린님 점검 기록)은 모든 숫자에서 빠져 있어요. * 「시작하고 끝내지 않은 사람」은 배정 방식을 바꾼 뒤부터 세며, 지금 하는 중인 사람도 포함돼요.<br>참가자 수가 적을 때의 차이는 우연일 수 있어요. 결론을 낼 때는 참가자 수를 함께 적어 주세요.</p></div>
 </main>
 <script>
 const SB_URL='https://hwhqeefndqsvwzuevbtu.supabase.co',SB_KEY='sb_publishable_szYp19EC6SU-kFNzLIq2iA_fLshYhQ0';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let ROWS=[];
+let ROWS=[],STARTS=[];const PID=n=>'P'+String(n).padStart(2,'0');
 const pct=(a,b)=>b?Math.round(a/b*100):0, avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length):null, f1=v=>v==null?'-':v.toFixed(1);
 function stat(rs){const n=rs.length,ok=rs.filter(r=>r.result==='성공');return{n,ok:ok.length,rate:pct(ok.length,n),sec:avg(ok.map(r=>Number(r.seconds))),boo:avg(rs.map(r=>Number(r.boo_clicks))),booAny:rs.filter(r=>r.boo_clicks>0).length}}
 function render(){
+ const done=new Set(ROWS.map(r=>r.pid));const drop=v=>STARTS.filter(x=>x.version===v&&!done.has(PID(x.n))).length;
  const A=stat(ROWS.filter(r=>r.version==='A')),B=stat(ROWS.filter(r=>r.version==='B'));
  const cardH=(v,s,d)=>'<div class="card '+v+'"><h2>버전 '+v+'</h2><div class="d">'+d+'</div>'+
   '<div class="k"><span>참가자</span><b>'+s.n+'<small>명</small></b></div>'+
   '<div class="k"><span>성공률</span><b>'+s.rate+'<small>% ('+s.ok+'/'+s.n+')</small></b></div><div class="bar"><i style="width:'+s.rate+'%"></i></div>'+
   '<div class="k"><span>성공까지 평균 시간</span><b>'+f1(s.sec)+'<small>초</small></b></div>'+
-  '<div class="k"><span>Boo AI 잘못 누른 사람</span><b>'+s.booAny+'<small>명 (평균 '+f1(s.boo)+'회)</small></b></div></div>';
+  '<div class="k"><span>Boo AI 잘못 누른 사람</span><b>'+s.booAny+'<small>명 (평균 '+f1(s.boo)+'회)</small></b></div>'+
+  '<div class="k"><span>시작하고 끝내지 않은 사람<small>*</small></span><b>'+drop(v)+'<small>명</small></b></div></div>';
  $('cards').innerHTML=cardH('A',A,'기존: 입력창 아래 「남기기」 버튼')+cardH('B',B,'개선: 입력창 안 보내기 버튼');
  if(!ROWS.length){$('verdict').textContent='아직 기록이 없어요. 참가자가 테스트를 마치면 여기에 바로 나타나요.'}
  else{const p=[];p.push('지금까지 <b>'+ROWS.length+'명</b> 참여 (A '+A.n+'명 · B '+B.n+'명).');
@@ -60,6 +62,7 @@ function render(){
    p.push('성공률은 A '+A.rate+'% · B '+B.rate+'%'+(A.rate===B.rate?'로 같아요.':(B.rate>A.rate?'로 <b>B가 '+(B.rate-A.rate)+'%p 높아요.</b>':'로 <b>A가 '+(A.rate-B.rate)+'%p 높아요.</b>')));
    if(A.sec!=null&&B.sec!=null)p.push('성공한 사람의 평균 시간은 A '+f1(A.sec)+'초 · B '+f1(B.sec)+'초'+(Math.abs(A.sec-B.sec)<0.05?'로 같아요.':(B.sec<A.sec?'로 <b>B가 '+f1(A.sec-B.sec)+'초 빨라요.</b>':'로 <b>A가 '+f1(B.sec-A.sec)+'초 빨라요.</b>')));
    p.push('Boo AI 버튼을 잘못 누른 사람은 A '+A.booAny+'명 · B '+B.booAny+'명이에요.');
+   if(STARTS.length)p.push('시작하고 끝내지 않은 사람은 A '+drop('A')+'명 · B '+drop('B')+'명이에요. (진행 중인 사람도 포함)');
    if(ROWS.length<10)p.push('<span class="note">※ 아직 참가자가 적어서 차이가 우연일 수 있어요.</span>');
   }else p.push('A와 B를 비교하려면 두 버전 모두 참가자가 있어야 해요.');
   $('verdict').innerHTML=p.join('<br>')}
@@ -71,7 +74,8 @@ function render(){
   (ROWS.length?ROWS.map(r=>'<tr><td>'+esc(r.pid)+'</td><td>'+esc(r.lang)+'</td><td><span class="tag t'+esc(r.version)+'">'+esc(r.version)+'</span></td><td class="'+(r.result==='성공'?'ok':'bad')+'">'+esc(r.result)+'</td><td class="n">'+esc(r.seconds)+'</td><td class="n">'+esc(r.boo_clicks)+'</td><td>'+esc(new Date(r.created_at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">아직 기록이 없어요</td></tr>');
 }
 async function load(){try{const r=await fetch(SB_URL+'/rest/v1/rpc/ab_list',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:'{}'});
- if(!r.ok)throw new Error(r.status);ROWS=await r.json();render();$('upd').textContent='마지막 업데이트 '+new Date().toLocaleTimeString('ko-KR')}
+ if(!r.ok)throw new Error(r.status);ROWS=(await r.json()).filter(x=>x.pid!=='P01');
+ try{const s2=await fetch(SB_URL+'/rest/v1/rpc/ab_start_list',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:'{}'});STARTS=s2.ok?await s2.json():[]}catch(e){STARTS=[]}render();$('upd').textContent='마지막 업데이트 '+new Date().toLocaleTimeString('ko-KR')}
  catch(e){$('upd').textContent='불러오기 실패 ('+e.message+') · 잠시 뒤 다시 시도해요'}}
 $('reload').onclick=load;
 $('copy').onclick=async()=>{const t=ROWS.map(r=>[r.pid,r.lang,r.version,r.result,r.seconds,r.boo_clicks,''].join('\t')).join('\n');

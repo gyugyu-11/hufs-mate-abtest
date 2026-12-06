@@ -2026,7 +2026,10 @@ const un=t=>t.replace(/@@(?:B\d+|IMG|MAP)@@/g,m=>D.B[m]);
 const SB_URL='https://hwhqeefndqsvwzuevbtu.supabase.co', SB_KEY='sb_publishable_szYp19EC6SU-kFNzLIq2iA_fLshYhQ0';
 const H={'apikey':SB_KEY,'Content-Type':'application/json'};
 async function rpc(fn,body){const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:H,body:JSON.stringify(body||{})});if(!r.ok)throw new Error(r.status);return r.json()}
-async function nextNo(){for(let i=0;i<3;i++){try{const n=await rpc('ab_next');if(n)return Number(n)}catch(e){}await new Promise(r=>setTimeout(r,800))}return null}
+async function assign(lg){
+ for(let i=0;i<3;i++){try{const r=await rpc('ab_assign',{p_lang:lg});if(r&&r.n&&(r.version==='A'||r.version==='B'))return {n:Number(r.n),v:r.version}}catch(e){}
+  try{const n=await rpc('ab_next');if(n)return {n:Number(n),v:Number(n)%2?'A':'B'}}catch(e){}
+  await new Promise(r=>setTimeout(r,800))}return null}
 const QK='hmab-queue';
 function q(){try{return JSON.parse(localStorage.getItem(QK)||'[]')}catch(e){return []}}
 function setQ(a){try{localStorage.setItem(QK,JSON.stringify(a))}catch(e){}}
@@ -2052,7 +2055,7 @@ function pick(){R={ok:'',sec:'',mis:0};cur=null;
  card('<div class="globe" id="aGlobe" aria-hidden="true">'+GLOBE+'</div><div class="langs" id="aLangs">'+ORDER.map(k=>'<button data-l="'+k+'" lang="'+D.L[k].lang+'">'+NATIVE[k]+'</button>').join('')+'</div>');
  $('aLangs').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if($('aLangs').dataset.busy)return;$('aLangs').dataset.busy='1';b.textContent='…';
-  nextNo().then(n=>{if(n){P={pid:pid(n),lang:b.dataset.l};ver=n%2?'A':'B'}else{const r=Math.floor(Math.random()*9000)+1000;P={pid:'X'+r,lang:b.dataset.l};ver=r%2?'A':'B'}
+  assign(KNAME[b.dataset.l]).then(r=>{if(r){P={pid:pid(r.n),lang:b.dataset.l};ver=r.v}else{const r=Math.floor(Math.random()*9000)+1000;P={pid:'X'+r,lang:b.dataset.l};ver=r%2?'A':'B'}
    setLang(b.dataset.l);intro()})}}
 // ---- 2) task ----
 function intro(){const x=TX[lang];card('<h2>'+x.t+'</h2><p>'+x.b+'</p><span class="quote">'+x.q+'</span><button class="go" id="aGo">'+x.go+'</button>');$('aGo').onclick=startRound}
